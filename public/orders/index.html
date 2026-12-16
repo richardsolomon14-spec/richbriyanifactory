@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172554"><title>Rich Briyani Factory Orders</title>
+<style>
+:root{--navy:#172554;--blue:#1d4ed8;--bg:#f3f6fb;--line:#dbe3ef;--ink:#172033}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+header{background:linear-gradient(135deg,#172554,#1e40af);color:white;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0}header small{color:#dbeafe}
+main{max-width:850px;margin:auto;padding:14px 12px 60px}.card{background:white;border:1px solid var(--line);border-radius:15px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;color:var(--navy);margin:0 0 12px}label{display:block;font-size:12px;font-weight:700;color:#475569;margin:0 0 5px}
+input,select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:11px;font:inherit;min-height:43px;background:white}
+textarea{min-height:65px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.field{margin-bottom:10px}
+.btn{border:0;border-radius:10px;background:var(--blue);color:white;padding:11px 14px;font-weight:700;cursor:pointer}.secondary{background:#e2e8f0;color:#172033}.danger{background:#b91c1c}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.muted{font-size:12px;color:#64748b}.bucket{display:grid;grid-template-columns:1fr 85px 80px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eef2f7}
+.bucket input{text-align:center;min-height:39px}.total{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eef2f7}.total b{color:var(--navy)}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}.tab.active{background:var(--navy);color:white}
+table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e5eaf2;font-size:13px}th{background:#f8fafc}.tablewrap{overflow:auto}
+.notice{font-size:13px;color:#64748b;margin-bottom:12px}.error{color:#b91c1c}.success{color:#166534}
+.hidden{display:none!important}
+@media(max-width:580px){.grid{grid-template-columns:1fr}.bucket{grid-template-columns:1fr 75px 70px}}
+</style></head><body>
+<header><div><h1>RICH BRIYANI FACTORY</h1><small>Public shared Bucket Briyani Order Book · Anyone with the link can edit</small></div></header>
+<main>
+<section id="app">
+<p id="status" class="notice">Loading shared orders…</p><p class="notice error">Public access: anyone with this link can view, add, edit and delete every order. Do not store sensitive customer information.</p>
+<div class="tabs"><button class="btn tab active" id="newTab" onclick="tab('new')">＋ New Order</button><button class="btn tab secondary" id="ordersTab" onclick="tab('orders')">Orders & Summary</button></div>
+<div id="newPanel" class="card"><h2 id="formTitle">Customer details</h2><input type="hidden" id="editId">
+<div class="grid"><div class="field"><label>Customer name *</label><input id="customer" required></div><div class="field"><label>Mobile number</label><input id="phone" inputmode="tel"></div><div class="field"><label>Order date</label><input id="date" type="date"></div><div class="field"><label>Delivery / pickup</label><select id="delivery"><option>Pickup</option><option>Rapido / Porter</option><option>Other delivery</option></select></div></div>
+<h2>Bucket selection</h2><div id="bucketRows"></div>
+<div class="total"><span>Total buckets</span><b id="bucketCount">0</b></div><div class="total"><span>Order total</span><b id="grandTotal">₹0</b></div>
+<div class="grid"><div class="field"><label>Advance received (₹)</label><input id="advance" type="number" min="0" value="0"></div><div class="field"><label>Balance due</label><input id="balance" readonly></div></div>
+<div class="field"><label>Notes</label><textarea id="notes"></textarea></div><div class="actions"><button class="btn" onclick="saveOrder()">Save order</button><button class="btn secondary" onclick="clearForm()">Clear</button></div></div>
+<div id="ordersPanel" class="card hidden"><h2>Shared orders</h2><div class="grid"><div class="field"><label>Filter date</label><input type="date" id="filterDate" onchange="render()"></div><div class="field"><label>Search customer / phone / order ID</label><input id="search" oninput="render()"></div></div>
+<div id="summary" class="notice"></div><div class="tablewrap"><table><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Phone</th><th>Buckets</th><th>Total</th><th>Advance</th><th>Balance</th><th>Actions</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+<div class="actions" style="margin-top:12px"><button class="btn secondary" onclick="exportCSV()">Export to Excel (CSV)</button><button class="btn secondary" onclick="backup()">Download JSON backup</button><button class="btn secondary" onclick="refreshOrders()">Refresh shared orders</button></div>
+</div></section></main>
+<script>
+const API='PASTE_YOUR_DEPLOYED_APPS_SCRIPT_WEB_APP_URL_HERE';
+const PRODUCTS=[['cs','Small Chicken',1200],['cm','Medium Chicken',1800],['cl','Large Chicken',2400],['ms','Small Mutton',1500],['mm','Medium Mutton',2300],['ml','Large Mutton',3000]];
+let orders=[],pending={},seq=0;
+const $=id=>document.getElementById(id),money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+function status(s,bad=false){$('status').textContent=s;$('status').className='notice '+(bad?'error':'success');}
+function api(action,data={}){return new Promise((resolve,reject)=>{if(!API.startsWith('https://script.google.com/macros/s/'))return reject(Error('Apps Script URL not configured.'));let f=$('apiFrame');if(!f){f=document.createElement('iframe');f.id='apiFrame';f.name='apiFrame';f.hidden=true;document.body.appendChild(f);}const nonce='req'+Date.now()+(++seq)+Math.random().toString(36).slice(2),form=document.createElement('form');form.method='POST';form.action=API;form.target='apiFrame';form.hidden=true;for(const [k,v] of Object.entries({action,payload:JSON.stringify(data),nonce})){const i=document.createElement('input');i.name=k;i.value=v;form.appendChild(i);}pending[nonce]={resolve,reject,timer:setTimeout(()=>{delete pending[nonce];form.remove();reject(Error('Request timed out. Check internet and Apps Script deployment.'));},25000)};document.body.appendChild(form);form.submit();setTimeout(()=>form.remove(),1000);});}
+window.addEventListener('message',e=>{const d=e.data;if(!d||typeof d!=='object'||!d.nonce)return;const p=pending[d.nonce];if(!p)return;delete pending[d.nonce];clearTimeout(p.timer);d.ok?p.resolve(d.data):p.reject(Error(d.error||'Request failed'));});
+async function refreshOrders(){try{status('Loading shared orders…');const r=await api('listOrders',{});orders=r.orders||[];status('Connected · '+orders.length+' shared orders');render();}catch(e){status('Could not load orders: '+e.message,true);}}
+function tab(which){$('newPanel').classList.toggle('hidden',which!=='new');$('ordersPanel').classList.toggle('hidden',which!=='orders');$('newTab').classList.toggle('active',which==='new');$('newTab').classList.toggle('secondary',which!=='new');$('ordersTab').classList.toggle('active',which==='orders');$('ordersTab').classList.toggle('secondary',which!=='orders');if(which==='orders')render();}
+function buildBuckets(){ $('bucketRows').innerHTML=PRODUCTS.map(([id,name,price])=>`<div class="bucket"><div><b>${name}</b><div class="muted">${money(price)} each</div></div><input type="number" min="0" step="1" inputmode="numeric" id="q_${id}" value="0" oninput="calc()"><span id="line_${id}">₹0</span></div>`).join('');}
+function calc(){let total=0,count=0;PRODUCTS.forEach(([id,n,p])=>{const q=Math.max(0,Number($('q_'+id).value)||0);total+=q*p;count+=q;$('line_'+id).textContent=money(q*p);});$('bucketCount').textContent=count;$('grandTotal').textContent=money(total);$('balance').value=money(Math.max(0,total-Math.max(0,Number($('advance').value)||0)));return {total,count};}
+$('advance').addEventListener('input',calc);
+function clearForm(){ $('editId').value='';$('formTitle').textContent='Customer details';['customer','phone','notes'].forEach(x=>$(x).value='');PRODUCTS.forEach(([id])=>$('q_'+id).value=0);$('advance').value=0;$('delivery').value='Pickup';$('date').value=new Date().toISOString().slice(0,10);calc();}
+async function saveOrder(){const name=$('customer').value.trim(),x=calc();if(!name||!x.count){alert('Enter customer name and at least one bucket.');return;}const qty={};PRODUCTS.forEach(([id])=>qty[id]=Math.max(0,Number($('q_'+id).value)||0));const advance=Math.max(0,Number($('advance').value)||0),id=$('editId').value||('RBF-'+Date.now());const o={id,name,phone:$('phone').value.trim(),date:$('date').value,delivery:$('delivery').value,qty,total:x.total,advance,balance:Math.max(0,x.total-advance),notes:$('notes').value.trim(),created:new Date().toISOString()};try{await api('upsertOrder',{order:o});const i=orders.findIndex(a=>a.id===id);if(i<0)orders.push(o);else orders[i]=o;alert('Order saved to shared Google Sheets.');clearForm();tab('orders');render();status('Saved to shared order book · '+orders.length+' orders');}catch(e){alert('Could not save to cloud: '+e.message);status('Save failed: '+e.message,true);}}
+function render(){const date=$('filterDate').value,term=($('search').value||'').toLowerCase();let list=orders.filter(o=>(!date||o.date===date)&&(!term||[o.id,o.name,o.phone].join(' ').toLowerCase().includes(term)));let sum=list.reduce((a,o)=>{a.b+=Object.values(o.qty||{}).reduce((x,y)=>x+Number(y||0),0);a.t+=Number(o.total||0);a.a+=Number(o.advance||0);a.d+=Number(o.balance||0);return a;},{b:0,t:0,a:0,d:0});$('summary').textContent=`${list.length} orders · ${sum.b} buckets · Sales ${money(sum.t)} · Advance ${money(sum.a)} · Balance ${money(sum.d)}`;$('orderRows').innerHTML=list.map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.date)}</td><td>${esc(o.name)}</td><td>${esc(o.phone)}</td><td>${Object.values(o.qty||{}).reduce((a,b)=>a+Number(b||0),0)}</td><td>${money(o.total)}</td><td>${money(o.advance)}</td><td>${money(o.balance)}</td><td><button class="btn secondary" onclick="editOrder('${encodeURIComponent(o.id)}')">Edit</button> <button class="btn danger" onclick="deleteOrder('${encodeURIComponent(o.id)}')">Delete</button></td></tr>`).join('');}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function editOrder(encoded){const o=orders.find(x=>x.id===decodeURIComponent(encoded));if(!o)return;$('editId').value=o.id;$('formTitle').textContent='Edit order '+o.id;$('customer').value=o.name;$('phone').value=o.phone;$('date').value=o.date;$('delivery').value=o.delivery;$('notes').value=o.notes||'';$('advance').value=o.advance||0;PRODUCTS.forEach(([id])=>$('q_'+id).value=o.qty[id]||0);calc();tab('new');}
+async function deleteOrder(encoded){const id=decodeURIComponent(encoded);if(!confirm('Delete this order from the shared order book?'))return;try{await api('deleteOrder',{id});orders=orders.filter(o=>o.id!==id);render();status('Order deleted from shared Google Sheets.');}catch(e){alert(e.message);}}
+function exportCSV(){const cols=['Order ID','Date','Customer','Phone','Delivery','Chicken Small','Chicken Medium','Chicken Large','Mutton Small','Mutton Medium','Mutton Large','Total Buckets','Total','Advance','Balance','Notes'];const rows=[cols,...orders.map(o=>[o.id,o.date,o.name,o.phone,o.delivery,...PRODUCTS.map(([id])=>o.qty[id]||0),Object.values(o.qty).reduce((a,b)=>a+Number(b||0),0),o.total,o.advance,o.balance,o.notes])];const csv='\\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');download('Rich_Briyani_Orders.csv',csv,'text/csv;charset=utf-8');}
+function backup(){download('Rich_Briyani_Backup.json',JSON.stringify(orders,null,2),'application/json');}
+function download(name,data,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);}
+async function boot(){buildBuckets();clearForm();$('filterDate').value=new Date().toISOString().slice(0,10);await refreshOrders();}
+boot();
+</script></body></html>
