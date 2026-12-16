@@ -19,7 +19,7 @@ table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;
 .hidden{display:none!important}
 @media(max-width:580px){.grid{grid-template-columns:1fr}.bucket{grid-template-columns:1fr 75px 70px}}
 </style></head><body>
-<header><div><h1>RICH BRIYANI FACTORY</h1><small>Public shared Bucket Briyani Order Book · Anyone with the link can edit</small></div></header>
+<header><div><h1>RICH BRIYANI FACTORY</h1><small>Bucket Briyani Order Book · Anyone with the link can edit</small></div></header>
 <main>
 <section id="app">
 <p id="status" class="notice">Loading shared orders…</p><p class="notice error">Public access: anyone with this link can view, add, edit and delete every order. Do not store sensitive customer information.</p>
@@ -35,7 +35,7 @@ table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;
 <div class="actions" style="margin-top:12px"><button class="btn secondary" onclick="exportCSV()">Export to Excel (CSV)</button><button class="btn secondary" onclick="backup()">Download JSON backup</button><button class="btn secondary" onclick="refreshOrders()">Refresh shared orders</button></div>
 </div></section></main>
 <script>
-const API='PASTE_YOUR_DEPLOYED_APPS_SCRIPT_WEB_APP_URL_HERE';
+const API='https://script.google.com/macros/s/AKfycbxgg9TC8wP51ViBb4Ss9ACy5cmKwFlrdAEzYCeVt4fUOefxxvM8vHff9YXJOXibmQGr/exec';
 const PRODUCTS=[['cs','Small Chicken',1200],['cm','Medium Chicken',1800],['cl','Large Chicken',2400],['ms','Small Mutton',1500],['mm','Medium Mutton',2300],['ml','Large Mutton',3000]];
 let orders=[],pending={},seq=0;
 const $=id=>document.getElementById(id),money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
